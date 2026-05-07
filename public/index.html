@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f0f13">
+  <title>Anthropic Usage Monitor</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2L2 19.5h20L12 2z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        <span>Usage Monitor</span>
+      </div>
+      <div class="header-actions">
+        <span id="last-updated" class="last-updated" aria-live="polite"></span>
+        <button id="refresh-btn" class="icon-btn" title="Refresh now" aria-label="Refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/>
+          </svg>
+        </button>
+        <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div id="setup-banner" class="banner banner--warn hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span>No session key configured. Open <strong>Settings</strong> to get started.</span>
+    </div>
+
+    <div id="error-banner" class="banner banner--error hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      <span id="error-text"></span>
+    </div>
+
+    <div id="dashboard" class="dashboard hidden">
+      <!-- Plan badge -->
+      <div class="plan-row">
+        <span id="plan-badge" class="plan-badge"></span>
+        <span id="plan-note" class="plan-note"></span>
+      </div>
+
+      <!-- Cards grid -->
+      <div class="grid">
+        <!-- Current session -->
+        <div class="card card--accent" id="card-session">
+          <div class="card-header">
+            <h2 class="card-title">Current Session</h2>
+            <span id="session-reset" class="card-meta"></span>
+          </div>
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 120 70" aria-hidden="true">
+              <path class="gauge-track" d="M10,65 A55,55 0 0,1 110,65" stroke-linecap="round"/>
+              <path class="gauge-fill" id="session-arc" d="M10,65 A55,55 0 0,1 110,65" stroke-linecap="round" stroke-dasharray="0 173"/>
+            </svg>
+            <div class="gauge-label">
+              <span id="session-pct" class="gauge-value">—</span>
+              <span class="gauge-sub">used</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Weekly — All models -->
+        <div class="card" id="card-weekly-all">
+          <div class="card-header">
+            <h2 class="card-title">Weekly · All Models</h2>
+            <span id="weekly-all-reset" class="card-meta"></span>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-track">
+              <div class="bar-fill" id="weekly-all-bar"></div>
+            </div>
+            <span id="weekly-all-pct" class="bar-label">—</span>
+          </div>
+          <p id="weekly-all-note" class="card-note"></p>
+        </div>
+
+        <!-- Weekly — Sonnet -->
+        <div class="card" id="card-weekly-sonnet">
+          <div class="card-header">
+            <h2 class="card-title">Weekly · Sonnet</h2>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-track">
+              <div class="bar-fill bar-fill--sonnet" id="weekly-sonnet-bar"></div>
+            </div>
+            <span id="weekly-sonnet-pct" class="bar-label">—</span>
+          </div>
+          <p id="weekly-sonnet-note" class="card-note"></p>
+        </div>
+
+        <!-- Weekly — Claude Design -->
+        <div class="card" id="card-weekly-design">
+          <div class="card-header">
+            <h2 class="card-title">Weekly · Claude Design</h2>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-track">
+              <div class="bar-fill bar-fill--design" id="weekly-design-bar"></div>
+            </div>
+            <span id="weekly-design-pct" class="bar-label">—</span>
+          </div>
+          <p id="weekly-design-note" class="card-note"></p>
+        </div>
+
+        <!-- Daily routines -->
+        <div class="card" id="card-routines">
+          <div class="card-header">
+            <h2 class="card-title">Daily Routines</h2>
+          </div>
+          <div class="stat-row">
+            <span id="routines-used" class="stat-big">—</span>
+            <span class="stat-sep">/</span>
+            <span id="routines-total" class="stat-big stat-big--dim">—</span>
+          </div>
+          <p id="routines-note" class="card-note"></p>
+        </div>
+
+        <!-- Extra usage / spending -->
+        <div class="card" id="card-extra">
+          <div class="card-header">
+            <h2 class="card-title">Extra Usage</h2>
+            <span id="extra-reset" class="card-meta"></span>
+          </div>
+          <div class="stat-row">
+            <span id="extra-spent" class="stat-big">—</span>
+            <span class="stat-sep">/</span>
+            <span id="extra-limit" class="stat-big stat-big--dim">—</span>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-track">
+              <div class="bar-fill bar-fill--spend" id="extra-bar"></div>
+            </div>
+            <span id="extra-pct" class="bar-label">—</span>
+          </div>
+          <p id="extra-note" class="card-note"></p>
+        </div>
+
+        <!-- Account / balance -->
+        <div class="card" id="card-account">
+          <div class="card-header">
+            <h2 class="card-title">Account Balance</h2>
+          </div>
+          <div class="stat-row">
+            <span id="balance-amount" class="stat-big">—</span>
+          </div>
+          <p id="balance-note" class="card-note"></p>
+        </div>
+      </div>
+
+      <!-- Raw JSON toggle -->
+      <details class="raw-toggle">
+        <summary>Raw API response</summary>
+        <pre id="raw-json"></pre>
+      </details>
+    </div>
+
+    <!-- Loading skeleton -->
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <p>Fetching usage data…</p>
+    </div>
+  </main>
+
+  <!-- Settings modal -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Settings</h2>
+        <button class="icon-btn modal-close" id="modal-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <fieldset>
+          <legend>Authentication</legend>
+          <label for="session-key">
+            Session Key
+            <span class="hint">Your <code>sessionKey</code> cookie from claude.ai. <a href="#how-to">How to find it ↓</a></span>
+          </label>
+          <input type="password" id="session-key" placeholder="sk-ant-sid01-…" autocomplete="off" spellcheck="false">
+        </fieldset>
+
+        <fieldset>
+          <legend>Advanced</legend>
+          <label for="endpoint-url">
+            API Endpoint
+            <span class="hint">Leave blank to use the default. Use <code>{org}</code> as a placeholder for your org ID.</span>
+          </label>
+          <input type="url" id="endpoint-url" placeholder="https://claude.ai/api/usage_limits" autocomplete="off" spellcheck="false">
+
+          <label for="org-id" style="margin-top:1rem">
+            Organisation ID <em>(optional)</em>
+            <span class="hint">Required only if the endpoint URL contains <code>{org}</code>.</span>
+          </label>
+          <input type="text" id="org-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false">
+        </fieldset>
+
+        <div class="modal-actions">
+          <button class="btn btn--primary" id="save-btn">Save &amp; Refresh</button>
+          <button class="btn" id="cancel-btn">Cancel</button>
+        </div>
+
+        <details class="how-to" id="how-to">
+          <summary>How to find your session key</summary>
+          <ol>
+            <li>Open <strong>claude.ai</strong> in Chrome or Firefox and sign in.</li>
+            <li>Open DevTools (<kbd>F12</kbd>).</li>
+            <li>Go to <strong>Application</strong> (Chrome) or <strong>Storage</strong> (Firefox) → <strong>Cookies</strong> → <code>https://claude.ai</code>.</li>
+            <li>Find the cookie named <code>sessionKey</code> and copy its value.</li>
+            <li>Paste it above.</li>
+          </ol>
+          <hr>
+          <p><strong>Finding the API endpoint</strong></p>
+          <ol>
+            <li>In DevTools, go to the <strong>Network</strong> tab.</li>
+            <li>Navigate to <strong>claude.ai/settings/usage</strong>.</li>
+            <li>Filter for <strong>Fetch/XHR</strong> requests and look for one that returns usage data.</li>
+            <li>Copy the full URL and paste it into the API Endpoint field above.</li>
+          </ol>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

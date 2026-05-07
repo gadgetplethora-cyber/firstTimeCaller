@@ -1,0 +1,13 @@
+{
+  "name": "anthropic-usage-monitor",
+  "version": "1.0.0",
+  "description": "Local PWA to monitor Anthropic/Claude usage stats",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
